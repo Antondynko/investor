@@ -13,7 +13,7 @@ from app.broker import BrokerError, fetch_broker_data, sync_to_db
 from app.db import Base, SessionLocal, engine
 from app.llm import ask_portfolio
 from app.models import Asset, Portfolio, PricePoint, Transaction
-from app.schemas import ChatRequest, ChatResponse
+from app.schemas import ChatRequest, ChatResponse, PortfolioUpdate
 
 LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -83,6 +83,7 @@ def _portfolio_data(session, portfolio: Portfolio) -> dict:
         positions.append(
             {
                 "symbol": asset.symbol,
+                "name": asset.name,
                 "quantity": quantity,
                 "avg_price": avg_price,
                 "last_price": last_price or 0.0,
@@ -117,3 +118,31 @@ def chat(body: ChatRequest) -> ChatResponse:
             result["duration_ms"],
         )
         return ChatResponse(**result)
+
+
+@app.get("/api/portfolio")
+def get_portfolio() -> dict:
+    with SessionLocal() as session:
+        portfolio = session.scalar(select(Portfolio).order_by(Portfolio.id).limit(1))
+        if portfolio is None:
+            portfolio = Portfolio(name="Основной", strategy="")
+            session.add(portfolio)
+            session.commit()
+            session.refresh(portfolio)
+
+        data = _portfolio_data(session, portfolio)
+        return {"name": portfolio.name, "strategy": portfolio.strategy, "positions": data["positions"]}
+
+
+@app.put("/api/portfolio")
+def update_portfolio(body: PortfolioUpdate) -> dict:
+    with SessionLocal() as session:
+        portfolio = session.scalar(select(Portfolio).order_by(Portfolio.id).limit(1))
+        if portfolio is None:
+            raise HTTPException(status_code=404, detail="Портфель не найден")
+        if body.name is not None:
+            portfolio.name = body.name
+        if body.strategy is not None:
+            portfolio.strategy = body.strategy
+        session.commit()
+        return {"name": portfolio.name, "strategy": portfolio.strategy}

@@ -35,3 +35,8 @@ class ChatResponse(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     duration_ms: int
+
+
+class PortfolioUpdate(BaseModel):
+    name: str | None = None
+    strategy: str | None = None
