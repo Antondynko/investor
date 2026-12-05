@@ -23,3 +23,15 @@ class BrokerTransaction(BaseModel):
 class BrokerData(BaseModel):
     positions: list[BrokerPosition]
     transactions: list[BrokerTransaction]
+
+
+class ChatRequest(BaseModel):
+    question: str
+
+
+class ChatResponse(BaseModel):
+    answer: str | None
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+    duration_ms: int
